@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Layer Avatar Editor</title>
+<style>
+  body{font-family:Arial,sans-serif;background:#f5f5f5;margin:20px;}
+  .container{display:flex;gap:20px;}
+  .controls{width:300px;}
+  .canvas-container{flex:1;position:relative;}
+  canvas{background:#fff;border:1px solid #ccc;}
+  .layer-row{margin-bottom:10px;display:flex;gap:5px;align-items:center;}
+  button{padding:5px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<h1>Multi-Layer Avatar Editor</h1>
+<div class="container">
+  <div class="controls">
+    <button id="addLayerBtn">Thêm nút</button>
+    <div id="layersContainer"></div>
+    <br>
+    <button id="downloadBtn">Tải xuống PNG</button>
+    <button id="resetBtn">Đặt lại</button>
+  </div>
+  <div class="canvas-container">
+    <canvas id="avatarCanvas" width="500" height="500"></canvas>
+  </div>
+</div>
+
+<script>
+const avatarCanvas = document.getElementById('avatarCanvas');
+const ctx = avatarCanvas.getContext('2d');
+const layersContainer = document.getElementById('layersContainer');
+const addLayerBtn = document.getElementById('addLayerBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+let layers = [];
+
+function renderCanvas(){
+    ctx.clearRect(0,0,avatarCanvas.width,avatarCanvas.height);
+    layers.forEach(layer => {
+        if(layer.img){
+            ctx.drawImage(layer.img,0,0,avatarCanvas.width,avatarCanvas.height);
+        }
+    });
+}
+
+function removeBackground(img){
+    // simple white background removal
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = img.width;
+    tempCanvas.height = img.height;
+    const tempCtx = tempCanvas.getContext('2d');
+    tempCtx.drawImage(img,0,0);
+    const imageData = tempCtx.getImageData(0,0,img.width,img.height);
+    for(let i=0;i<imageData.data.length;i+=4){
+        if(imageData.data[i]>240 && imageData.data[i+1]>240 && imageData.data[i+2]>240){
+            imageData.data[i+3]=0;
+        }
+    }
+    tempCtx.putImageData(imageData,0,0);
+    const resultImg = new Image();
+    resultImg.src = tempCanvas.toDataURL();
+    return resultImg;
+}
+
+addLayerBtn.addEventListener('click', ()=>{
+    const layerRow = document.createElement('div');
+    layerRow.className = 'layer-row';
+
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+
+    const removeBgBtn = document.createElement('button');
+    removeBgBtn.textContent = 'Xoá nền';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.textContent = 'Xóa layer';
+
+    layerRow.appendChild(fileInput);
+    layerRow.appendChild(removeBgBtn);
+    layerRow.appendChild(deleteBtn);
+
+    layersContainer.appendChild(layerRow);
+
+    const layerObj = {img:null};
+    layers.push(layerObj);
+
+    fileInput.addEventListener('change', e=>{
+        const file = e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+            const img = new Image();
+            img.onload = ()=>{
+                layerObj.img = img;
+                renderCanvas();
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    removeBgBtn.addEventListener('click', ()=>{
+        if(layerObj.img){
+            layerObj.img = removeBackground(layerObj.img);
+            layerObj.img.onload = ()=>{ renderCanvas(); };
+        }
+    });
+
+    deleteBtn.addEventListener('click', ()=>{
+        layersContainer.removeChild(layerRow);
+        layers = layers.filter(l => l !== layerObj);
+        renderCanvas();
+    });
+});
+
+downloadBtn.addEventListener('click', ()=>{
+    const link = document.createElement('a');
+    link.download = 'avatar_multi_layer.png';
+    link.href = avatarCanvas.toDataURL('image/png');
+    link.click();
+});
+
+resetBtn.addEventListener('click', ()=>{
+    layers = [];
+    layersContainer.innerHTML='';
+    renderCanvas();
+});
+</script>
+</body>
+</html>
